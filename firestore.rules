@@ -1,0 +1,280 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'toomk1990@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Pillar 2: Entity Validation Blueprints (Synchronized verbatim with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'phone', 'subdistrict', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'subdistrict', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.phone is string && data.phone.size() <= 20
+        && data.subdistrict is string && data.subdistrict.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminOfficer(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'officerName', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'officerName', 'department', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == adminUid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.officerName is string && data.officerName.size() >= 2 && data.officerName.size() <= 120
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll([
+          'trackingCode', 'reporterUid', 'reporterName', 'reporterEmail', 'reporterPhone',
+          'category', 'urgency', 'subdistrict', 'villageNo', 'locationDetail',
+          'subject', 'description', 'status', 'assignedOfficer', 'resolutionSummary',
+          'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackingCode', 'reporterUid', 'reporterName', 'reporterEmail', 'reporterPhone',
+          'category', 'urgency', 'subdistrict', 'villageNo', 'locationDetail',
+          'subject', 'description', 'status', 'assignedOfficer', 'resolutionSummary',
+          'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.trackingCode is string && data.trackingCode.size() >= 9 && data.trackingCode.size() <= 24
+        && data.trackingCode.matches('^LNT-[0-9]{4}-[A-Z0-9]{4,8}$')
+        && data.reporterUid is string && isValidId(data.reporterUid)
+        && data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 120
+        && data.reporterEmail is string && data.reporterEmail.size() >= 3 && data.reporterEmail.size() <= 180
+        && data.reporterPhone is string && data.reporterPhone.size() >= 9 && data.reporterPhone.size() <= 20
+        && data.category is string && data.category in ['infrastructure', 'registration', 'public_order', 'welfare', 'land_dispute', 'other']
+        && data.urgency is string && data.urgency in ['normal', 'urgent', 'emergency']
+        && data.subdistrict is string && data.subdistrict.size() >= 2 && data.subdistrict.size() <= 60
+        && data.villageNo is string && data.villageNo.size() <= 60
+        && data.locationDetail is string && data.locationDetail.size() >= 2 && data.locationDetail.size() <= 300
+        && data.subject is string && data.subject.size() >= 4 && data.subject.size() <= 160
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 3000
+        && data.status is string && data.status in ['pending', 'in_progress', 'awaiting_info', 'resolved', 'closed']
+        && data.assignedOfficer is string && data.assignedOfficer.size() <= 120
+        && data.resolutionSummary is string && data.resolutionSummary.size() <= 2000
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComplaintMessage(data, complaintId) {
+      return data.keys().hasAll(['complaintId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'])
+        && data.keys().hasOnly(['complaintId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'])
+        && data.complaintId is string && data.complaintId == complaintId && isValidId(data.complaintId)
+        && data.senderUid is string && data.senderUid == request.auth.uid && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderRole is string && data.senderRole in ['citizen', 'admin']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    // Collection 1: /users/{userId} (PII Isolated to Owner or Admin)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwner(userId);
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'subdistrict', 'updatedAt'])
+          ) ||
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'subdistrict', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Collection 2: /admins/{adminUid} (District Administration Officer Registry)
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminOfficer(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminOfficer(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'officerName', 'department', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // Collection 3: /complaints/{complaintId} (Citizen Complaints & Assistance Cases)
+    match /complaints/{complaintId} {
+      allow get: if isVerified()
+        && isValidId(complaintId)
+        && (existing().reporterUid == request.auth.uid || isAdmin());
+
+      // Pillar 8: Secure List Queries (Rule explicitly enforces resource.data.reporterUid == auth.uid or isAdmin)
+      allow list: if isVerified()
+        && (resource.data.reporterUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().reporterEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().assignedOfficer == ''
+        && incoming().resolutionSummary == ''
+        && incoming().messageCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().reporterEmail == existing().reporterEmail
+        && incoming().trackingCode == existing().trackingCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1 (Admin Officer): Update workflow status, assignment, urgency, resolution summary, or message count
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedOfficer', 'resolutionSummary', 'urgency', 'messageCount', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2 (Citizen Owner): Edit own complaint details only while still pending
+          (
+            existing().reporterUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'reporterName', 'reporterPhone', 'category', 'urgency', 'subdistrict',
+              'villageNo', 'locationDetail', 'subject', 'description', 'updatedAt'
+            ])
+          ) ||
+          // Tier 3 (Citizen Owner): Increment message count atomically when posting a follow-up message on an open case
+          (
+            existing().reporterUid == request.auth.uid
+            && !(existing().status in ['resolved', 'closed'])
+            && incoming().messageCount == existing().messageCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'updatedAt'])
+          ) ||
+          // Tier 4 (Citizen Owner): Withdraw / close own pending case
+          (
+            existing().reporterUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'closed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(complaintId);
+
+      // Collection 4: /complaints/{complaintId}/messages/{messageId} (Master Gate + Atomicity)
+      match /messages/{messageId} {
+        allow get: if isVerified()
+          && isValidId(complaintId)
+          && isValidId(messageId)
+          && exists(/databases/$(database)/documents/complaints/$(complaintId))
+          && (
+            get(/databases/$(database)/documents/complaints/$(complaintId)).data.reporterUid == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow list: if isVerified()
+          && isValidId(complaintId)
+          && exists(/databases/$(database)/documents/complaints/$(complaintId))
+          && (
+            get(/databases/$(database)/documents/complaints/$(complaintId)).data.reporterUid == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow create: if isVerified()
+          && isValidId(complaintId)
+          && isValidId(messageId)
+          && isValidComplaintMessage(incoming(), complaintId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/complaints/$(complaintId))
+          && getAfter(/databases/$(database)/documents/complaints/$(complaintId)).data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/complaints/$(complaintId)).data.messageCount
+             == get(/databases/$(database)/documents/complaints/$(complaintId)).data.messageCount + 1
+          && (
+            (
+              isAdmin()
+              && incoming().senderRole == 'admin'
+            ) ||
+            (
+              get(/databases/$(database)/documents/complaints/$(complaintId)).data.reporterUid == request.auth.uid
+              && !(get(/databases/$(database)/documents/complaints/$(complaintId)).data.status in ['resolved', 'closed'])
+              && incoming().senderRole == 'citizen'
+            )
+          );
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(complaintId) && isValidId(messageId);
+      }
+    }
+  }
+}

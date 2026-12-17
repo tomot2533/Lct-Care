@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile of a registered citizen or officer containing contact PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full name displayed in LNT Care.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional Thai mobile or landline contact number.",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "subdistrict": {
+          "type": "string",
+          "description": "Optional default subdistrict in Loeng Nok Tha.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "phone", "subdistrict", "createdAt", "updatedAt"]
+    },
+    "AdminOfficer": {
+      "title": "AdminOfficer",
+      "description": "Authorized Loeng Nok Tha district administration officer with admin console access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized officer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Official email address of the officer.",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "officerName": {
+          "type": "string",
+          "description": "Full name and title of the district officer.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Administrative division within Loeng Nok Tha District Office.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["uid", "email", "officerName", "department", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Citizen complaint or assistance request submitted to Loeng Nok Tha District Administration Office.",
+      "type": "object",
+      "properties": {
+        "trackingCode": {
+          "type": "string",
+          "description": "Human-readable case tracking code (e.g., LNT-2569-AB12).",
+          "minLength": 9,
+          "maxLength": 24,
+          "pattern": "^LNT-[0-9]{4}-[A-Z0-9]{4,8}$"
+        },
+        "reporterUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the citizen who filed the complaint.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "description": "Full name of the complainant.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "reporterEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the complainant.",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "reporterPhone": {
+          "type": "string",
+          "description": "Contact phone number of the complainant.",
+          "minLength": 9,
+          "maxLength": 20
+        },
+        "category": {
+          "type": "string",
+          "description": "Service category of the complaint.",
+          "enum": ["infrastructure", "registration", "public_order", "welfare", "land_dispute", "other"]
+        },
+        "urgency": {
+          "type": "string",
+          "description": "Urgency level of the issue.",
+          "enum": ["normal", "urgent", "emergency"]
+        },
+        "subdistrict": {
+          "type": "string",
+          "description": "Subdistrict (ตำบล) within Loeng Nok Tha District.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "villageNo": {
+          "type": "string",
+          "description": "Village number or community name (หมู่ที่ / บ้าน).",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "locationDetail": {
+          "type": "string",
+          "description": "Specific address or landmark where assistance is needed.",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "subject": {
+          "type": "string",
+          "description": "Concise title of the complaint or assistance request.",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed narrative of the issue or requested assistance.",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "description": "Current workflow status managed by district officers.",
+          "enum": ["pending", "in_progress", "awaiting_info", "resolved", "closed"]
+        },
+        "assignedOfficer": {
+          "type": "string",
+          "description": "Name or division of the assigned district officer.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "resolutionSummary": {
+          "type": "string",
+          "description": "Official summary of action taken or assistance provided.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "messageCount": {
+          "type": "number",
+          "description": "Count of Q&A follow-up messages attached to this complaint."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of complaint submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "trackingCode",
+        "reporterUid",
+        "reporterName",
+        "reporterEmail",
+        "reporterPhone",
+        "category",
+        "urgency",
+        "subdistrict",
+        "villageNo",
+        "locationDetail",
+        "subject",
+        "description",
+        "status",
+        "assignedOfficer",
+        "resolutionSummary",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ComplaintMessage": {
+      "title": "ComplaintMessage",
+      "description": "Q&A or assistance message exchanged between a citizen and an admin officer on a complaint.",
+      "type": "object",
+      "properties": {
+        "complaintId": {
+          "type": "string",
+          "description": "Parent complaint document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderRole": {
+          "type": "string",
+          "description": "Role of the message sender.",
+          "enum": ["citizen", "admin"]
+        },
+        "body": {
+          "type": "string",
+          "description": "Text body of the question, update, or officer response.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was sent."
+        }
+      },
+      "required": ["complaintId", "senderUid", "senderName", "senderRole", "body", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user contact profiles isolated by owner UID and admin access."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminOfficer" },
+      "description": "Registry of authorized Loeng Nok Tha district administration officers."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Citizen complaint and assistance case records scoped to reporterUid or admin."
+    },
+    "/complaints/{complaintId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ComplaintMessage" },
+      "description": "Immutable Q&A and officer assistance thread nested under each complaint."
+    }
+  }
+}
